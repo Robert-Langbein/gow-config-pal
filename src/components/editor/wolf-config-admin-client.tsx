@@ -15,18 +15,19 @@ import { ApplyPanel } from "@/components/editor/apply-panel";
 import { OverviewSection } from "@/components/editor/overview-section";
 import { PairedClientsSection } from "@/components/editor/paired-clients-section";
 import { ProfilesSection } from "@/components/editor/profiles-section";
+import { ReviewSection } from "@/components/editor/review-section";
 import { RuntimeSection } from "@/components/editor/runtime-section";
-import { Key, LayoutGrid, Users, Cpu, Code2, Globe, Activity, ShieldCheck } from "lucide-react";
+import { Activity, ShieldCheck } from "lucide-react";
 
 export function WolfConfigAdminClient({
   payload,
   initialSection
 }: Readonly<{
   payload: BootstrapPayload;
-  initialSection: "overview" | "profiles" | "paired-clients" | "runtime" | "advanced";
+  initialSection: "overview" | "profiles" | "paired-clients" | "runtime" | "advanced" | "review";
 }>) {
-  const [activeSection, setActiveSection] = useState(initialSection);
-  const [mode, setMode] = useState<"structured" | "raw">("structured");
+  const activeSection = initialSection;
+  const mode: "structured" | "raw" = "structured";
   const [config, setConfig] = useState<WolfConfig>(payload.config);
   const [rawToml, setRawToml] = useState(payload.rawToml);
   const [runtimePatch, setRuntimePatch] = useState<RuntimeEnvPatch>({});
@@ -132,14 +133,6 @@ export function WolfConfigAdminClient({
     }
   }
 
-  const sections = [
-    { id: "overview", label: "Overview", icon: LayoutGrid },
-    { id: "profiles", label: "Identity & Apps", icon: Users },
-    { id: "paired-clients", label: "Security & Devices", icon: ShieldCheck },
-    { id: "runtime", label: "Environment", icon: Cpu },
-    { id: "advanced", label: "Raw Logic", icon: Code2 },
-  ] as const;
-
   return (
     <div className="space-y-12 pb-24">
       <main className="animate-in fade-in duration-1000">
@@ -166,6 +159,15 @@ export function WolfConfigAdminClient({
             rawToml={rawToml}
             onConfigChange={setConfig}
             onRawTomlChange={setRawToml}
+          />
+        )}
+        {activeSection === "review" && (
+          <ReviewSection
+            config={config}
+            backups={payload.backups}
+            diagnostics={payload.diagnostics}
+            validation={validation}
+            applyResult={applyResult}
           />
         )}
       </main>
@@ -205,8 +207,6 @@ export function WolfConfigAdminClient({
 
       <ApplyPanel
         mode={mode}
-        config={config}
-        rawToml={rawToml}
         validation={validation}
         applyResult={applyResult}
         restartWolf={restartWolf}

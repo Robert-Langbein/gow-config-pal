@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { ApplyResult, ValidationResult, WolfConfig } from "@/types/wolf";
+import type { ApplyResult, ValidationResult } from "@/types/wolf";
 import { StatusMessages } from "@/components/common/status-messages";
-import { CheckCircle2, Play, RotateCcw, ShieldAlert, Terminal, FileDiff, Zap, ChevronUp, ChevronDown, Activity, Settings2 } from "lucide-react";
+import { ToggleSwitch } from "@/components/common/toggle-switch";
+import { CheckCircle2, Play, RotateCcw, ShieldAlert, Terminal, Zap, ChevronUp, ChevronDown, Settings2 } from "lucide-react";
 
 export function ApplyPanel({
   mode,
-  config,
-  rawToml,
   validation,
   applyResult,
   restartWolf,
@@ -18,8 +17,6 @@ export function ApplyPanel({
   onRollback
 }: Readonly<{
   mode: "structured" | "raw";
-  config: WolfConfig;
-  rawToml: string;
   validation: ValidationResult | null;
   applyResult: ApplyResult | null;
   restartWolf: boolean;
@@ -53,18 +50,15 @@ export function ApplyPanel({
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-3 bg-secondary/50 p-1.5 rounded-xl border border-border">
-               <label className="flex items-center gap-2 cursor-pointer select-none px-2 group">
-                 <div className={`w-7 h-4 rounded-full p-0.5 transition-all ${restartWolf ? "bg-primary" : "bg-muted-foreground/20"}`}>
-                    <div className={`w-3 h-3 rounded-full bg-white transition-all transform ${restartWolf ? "translate-x-3" : ""}`} />
-                 </div>
-                 <input
-                   type="checkbox"
-                   className="hidden"
+               <div className="px-2">
+                 <ToggleSwitch
                    checked={restartWolf}
-                   onChange={(event) => onRestartChange(event.target.checked)}
+                   onChange={onRestartChange}
+                   label="Reboot"
+                   size="sm"
+                   labelClassName="text-[9px] font-black uppercase tracking-widest text-foreground/75"
                  />
-                 <span className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-widest">Reboot</span>
-               </label>
+               </div>
                <div className="h-3 w-px bg-border" />
                <div className="px-2">
                  <span className="text-[9px] font-black text-primary uppercase tracking-widest opacity-80">{mode}</span>

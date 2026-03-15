@@ -9,7 +9,7 @@ export async function AdminPage({
   initialSection,
   currentPath
 }: Readonly<{
-  initialSection: "overview" | "profiles" | "paired-clients" | "runtime" | "advanced";
+  initialSection: "overview" | "profiles" | "paired-clients" | "runtime" | "advanced" | "review";
   currentPath: string;
 }>) {
   const runtimeService = new RuntimeTemplateService();

@@ -3,6 +3,7 @@
 import type { RuntimeEnvPatch, RuntimeSnapshot, WolfRuntimeEnvKey } from "@/types/wolf";
 import { Card } from "@/components/common/card";
 import { LabelWithHelp } from "@/components/common/label-with-help";
+import { StatusMessages } from "@/components/common/status-messages";
 import { WOLF_RUNTIME_ENV_KEYS } from "@/utils/constants";
 import { Cpu, Container, FileCode, AlertCircle, Settings2, Database } from "lucide-react";
 
@@ -124,14 +125,13 @@ export function RuntimeSection({
               <AlertCircle size={16} className="text-amber-500" />
               <h3 className="text-xs font-black uppercase tracking-widest text-amber-500/80">System Anomalies Detected</h3>
            </div>
-           <div className="grid grid-cols-1 gap-3">
-              {runtime.warnings.map((warning, i) => (
-                <div key={i} className="flex items-start gap-4 p-5 bg-amber-500/5 rounded-2xl border border-amber-500/10 text-sm text-amber-200/70 leading-relaxed">
-                   <div className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
-                   {warning}
-                </div>
-              ))}
-           </div>
+           <StatusMessages
+             messages={runtime.warnings.map((warning, index) => ({
+               path: `runtime.warning.${index + 1}`,
+               level: "warning",
+               message: warning
+             }))}
+           />
         </div>
       ) : null}
     </div>

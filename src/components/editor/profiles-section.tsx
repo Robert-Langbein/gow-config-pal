@@ -1,8 +1,9 @@
 "use client";
 
-import type { BaseApp, FieldCatalogEntry, Profile, RenderNodeInfo, WolfConfig } from "@/types/wolf";
+import type { BaseApp, DockerRunner, FieldCatalogEntry, ProcessRunner, Profile, RenderNodeInfo, WolfConfig } from "@/types/wolf";
 import { Card } from "@/components/common/card";
 import { LabelWithHelp } from "@/components/common/label-with-help";
+import { ToggleSwitch } from "@/components/common/toggle-switch";
 import { PathPicker } from "@/components/editor/path-picker";
 import { UserCheck, Plus, Trash2, Box, Cpu, Settings2, Globe, ChevronRight } from "lucide-react";
 import { useState } from "react";
@@ -28,10 +29,31 @@ function createDockerApp(): BaseApp {
   };
 }
 
+function updateDockerRunner(app: BaseApp, updater: (runner: DockerRunner) => DockerRunner): BaseApp {
+  if (app.runner.type !== "docker") {
+    return app;
+  }
+
+  return {
+    ...app,
+    runner: updater(app.runner)
+  };
+}
+
+function updateProcessRunner(app: BaseApp, updater: (runner: ProcessRunner) => ProcessRunner): BaseApp {
+  if (app.runner.type !== "process") {
+    return app;
+  }
+
+  return {
+    ...app,
+    runner: updater(app.runner)
+  };
+}
+
 function AppInstance({
   app,
   appIndex,
-  profileId,
   catalog,
   renderNodes,
   onUpdate,
@@ -39,7 +61,6 @@ function AppInstance({
 }: {
   app: BaseApp;
   appIndex: number;
-  profileId: string;
   catalog: FieldCatalogEntry[];
   renderNodes: RenderNodeInfo[];
   onUpdate: (updater: (currentApp: BaseApp) => BaseApp) => void;
@@ -90,8 +111,8 @@ function AppInstance({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-10 animate-in fade-in slide-in-from-top-4 duration-500">
           <div className="space-y-8">
             <div className="space-y-3 text-sm">
-               <div className="flex items-center gap-2 mb-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+               <div className="flex items-start gap-2 mb-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2" />
                   <LabelWithHelp
                     label="Instance Name"
                     description={catalog.find((entry) => entry.path === "profiles[].apps[].title")?.description}
@@ -162,30 +183,16 @@ function AppInstance({
              <div className="space-y-6">
                 <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/60">Execution Framework</h5>
                 <div className="space-y-4">
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <div className={`w-10 h-6 rounded-full p-1 transition-all ${app.start_virtual_compositor ? "bg-primary" : "bg-white/10"}`}>
-                       <div className={`w-4 h-4 rounded-full bg-white transition-all transform ${app.start_virtual_compositor ? "translate-x-4" : ""}`} />
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="hidden"
-                      checked={app.start_virtual_compositor ?? false}
-                      onChange={(event) => onUpdate((current) => ({ ...current, start_virtual_compositor: event.target.checked }))}
-                    />
-                    <span className="text-sm font-medium text-foreground/70 group-hover:text-foreground transition-colors">Virtual Compositor</span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group">
-                    <div className={`w-10 h-6 rounded-full p-1 transition-all ${app.start_audio_server ? "bg-primary" : "bg-white/10"}`}>
-                       <div className={`w-4 h-4 rounded-full bg-white transition-all transform ${app.start_audio_server ? "translate-x-4" : ""}`} />
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="hidden"
-                      checked={app.start_audio_server ?? false}
-                      onChange={(event) => onUpdate((current) => ({ ...current, start_audio_server: event.target.checked }))}
-                    />
-                    <span className="text-sm font-medium text-foreground/70 group-hover:text-foreground transition-colors">Audio Server (Pulse/Pipe)</span>
-                  </label>
+                  <ToggleSwitch
+                    checked={app.start_virtual_compositor ?? false}
+                    onChange={(nextValue) => onUpdate((current) => ({ ...current, start_virtual_compositor: nextValue }))}
+                    label="Virtual Compositor"
+                  />
+                  <ToggleSwitch
+                    checked={app.start_audio_server ?? false}
+                    onChange={(nextValue) => onUpdate((current) => ({ ...current, start_audio_server: nextValue }))}
+                    label="Audio Server (Pulse/Pipe)"
+                  />
                 </div>
              </div>
 
@@ -198,10 +205,14 @@ function AppInstance({
                        <input
                          className="technical-input px-4 py-2 text-sm rounded-xl w-full"
                          value={app.runner.name}
-                         onChange={(event) => onUpdate((current) => ({
-                           ...current,
-                           runner: { ...current.runner as any, name: event.target.value }
-                         }))}
+                         onChange={(event) =>
+                           onUpdate((current) =>
+                             updateDockerRunner(current, (runner) => ({
+                               ...runner,
+                               name: event.target.value
+                             }))
+                           )
+                         }
                        />
                     </div>
                     <div className="space-y-2">
@@ -209,10 +220,14 @@ function AppInstance({
                        <input
                          className="technical-input px-4 py-2 text-sm rounded-xl w-full"
                          value={app.runner.image}
-                         onChange={(event) => onUpdate((current) => ({
-                           ...current,
-                           runner: { ...current.runner as any, image: event.target.value }
-                         }))}
+                         onChange={(event) =>
+                           onUpdate((current) =>
+                             updateDockerRunner(current, (runner) => ({
+                               ...runner,
+                               image: event.target.value
+                             }))
+                           )
+                         }
                        />
                     </div>
                     <div className="space-y-2">
@@ -220,10 +235,14 @@ function AppInstance({
                        <textarea
                          className="technical-input px-4 py-3 text-sm rounded-xl w-full h-32 font-mono scrollbar-hide"
                          value={app.runner.env.join("\n")}
-                         onChange={(event) => onUpdate((current) => ({
-                           ...current,
-                           runner: { ...current.runner as any, env: event.target.value.split("\n").filter(Boolean) }
-                         }))}
+                         onChange={(event) =>
+                           onUpdate((current) =>
+                             updateDockerRunner(current, (runner) => ({
+                               ...runner,
+                               env: event.target.value.split("\n").filter(Boolean)
+                             }))
+                           )
+                         }
                        />
                     </div>
                   </div>
@@ -236,10 +255,14 @@ function AppInstance({
                     <textarea
                       className="technical-input px-4 py-3 text-sm rounded-xl w-full h-40 font-mono text-primary bg-[#050807]"
                       value={app.runner.run_cmd}
-                      onChange={(event) => onUpdate((current) => ({
-                        ...current,
-                        runner: { ...current.runner as any, run_cmd: event.target.value }
-                      }))}
+                      onChange={(event) =>
+                        onUpdate((current) =>
+                          updateProcessRunner(current, (runner) => ({
+                            ...runner,
+                            run_cmd: event.target.value
+                          }))
+                        )
+                      }
                     />
                   </div>
                </div>
@@ -399,7 +422,6 @@ export function ProfilesSection({
                         key={`${profile.id}-${app.title}-${appIndex}`}
                         app={app}
                         appIndex={appIndex}
-                        profileId={profile.id}
                         catalog={catalog}
                         renderNodes={renderNodes}
                         onRemove={() =>

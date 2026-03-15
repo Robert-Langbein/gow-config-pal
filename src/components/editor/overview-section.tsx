@@ -27,8 +27,8 @@ export function OverviewSection({
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-4">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 mb-1">
-              <Cpu size={14} className="text-primary/60" />
+            <div className="flex items-start gap-2">
+              <Cpu size={14} className="text-primary/60 mt-0.5" />
               <LabelWithHelp
                 label="Hostname"
                 description={entryFor(catalog, "hostname")?.description}
@@ -47,8 +47,8 @@ export function OverviewSection({
           </div>
 
           <div className="space-y-3 opacity-80">
-            <div className="flex items-center gap-2 mb-1">
-              <Fingerprint size={14} className="text-primary/40" />
+            <div className="flex items-start gap-2">
+              <Fingerprint size={14} className="text-primary/40 mt-0.5" />
               <LabelWithHelp label="UUID" description={entryFor(catalog, "uuid")?.description} />
             </div>
             <input 
@@ -59,8 +59,8 @@ export function OverviewSection({
           </div>
 
           <div className="space-y-3 opacity-80">
-            <div className="flex items-center gap-2 mb-1">
-              <Hash size={14} className="text-primary/40" />
+            <div className="flex items-start gap-2">
+              <Hash size={14} className="text-primary/40 mt-0.5" />
               <LabelWithHelp
                 label="Version"
                 description={entryFor(catalog, "config_version")?.description}
