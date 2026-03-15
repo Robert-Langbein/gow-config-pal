@@ -6,6 +6,8 @@ import { parse, stringify } from "@iarna/toml";
 
 import type { BootstrapPayload, ValidationMessage, WolfConfig } from "@/types/wolf";
 import { FIELD_CATALOG } from "@/utils/constants";
+import { parseDockerEnv } from "@/utils/app-env";
+import { parseDockerBaseCreateJson } from "@/utils/docker-runner";
 import { ensureDirectory, fileExists } from "@/utils/fs";
 import { getRuntimeContext, getDefaultWolfConfig } from "@/utils/runtime";
 import { normalizeTomlValue } from "@/utils/toml-normalize";
@@ -76,6 +78,29 @@ export class WolfConfigService {
             level: "info",
             message: "Docker runner has no environment variables configured."
           });
+        }
+
+        if (app.runner.type === "docker") {
+          const parsedEnv = parseDockerEnv(app.runner.env, app.runner.image);
+          for (const issue of parsedEnv.issues) {
+            messages.push({
+              path: `profiles.${profile.id}.apps.${app.title}.runner.env.${issue.index + 1}`,
+              level: issue.type === "malformed" ? "error" : "warning",
+              message:
+                issue.type === "malformed"
+                  ? `Environment line "${issue.raw}" is malformed. Use KEY=VALUE syntax.`
+                  : `Environment key "${issue.key}" is defined multiple times.`
+            });
+          }
+
+          const baseCreateJson = parseDockerBaseCreateJson(app.runner.base_create_json);
+          if (baseCreateJson.error) {
+            messages.push({
+              path: `profiles.${profile.id}.apps.${app.title}.runner.base_create_json`,
+              level: "error",
+              message: baseCreateJson.error
+            });
+          }
         }
       }
     }

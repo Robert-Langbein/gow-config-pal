@@ -137,13 +137,19 @@ export function WolfConfigAdminClient({
     <div className="space-y-12 pb-24">
       <main className="animate-in fade-in duration-1000">
         {activeSection === "overview" && (
-          <OverviewSection config={config} catalog={payload.fieldCatalog} onConfigChange={setConfig} />
+          <OverviewSection
+            config={config}
+            catalog={payload.fieldCatalog}
+            runtime={payload.runtime}
+            onConfigChange={setConfig}
+          />
         )}
         {activeSection === "profiles" && (
           <ProfilesSection
             config={config}
             catalog={payload.fieldCatalog}
             renderNodes={payload.runtime.availableRenderNodes}
+            graphicDevices={payload.runtime.availableGraphicDevices}
             onConfigChange={setConfig}
           />
         )}

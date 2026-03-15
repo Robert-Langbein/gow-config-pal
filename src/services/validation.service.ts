@@ -5,6 +5,13 @@ import type { RuntimeEnvPatch, ValidationMessage, ValidationResult, WolfConfig }
 import { GpuDetectionService } from "@/services/gpu-detection.service";
 import { RuntimeTemplateService } from "@/services/runtime-template.service";
 import { WolfConfigService } from "@/services/wolf-config.service";
+import { getDockerEnvValue } from "@/utils/app-env";
+import {
+  getDockerBaseCreateNvidiaDeviceIds,
+  getDockerRunnerGraphicDeviceId,
+  parseDockerBaseCreateJson
+} from "@/utils/docker-runner";
+import { findGraphicDeviceById, findGraphicDeviceByRenderNode } from "@/utils/graphics";
 import { getRuntimeContext } from "@/utils/runtime";
 
 export class ValidationService {
@@ -59,8 +66,8 @@ export class ValidationService {
   }
 
   private async validateRenderNodes(config: WolfConfig): Promise<ValidationMessage[]> {
-    const knownRenderNodes = await this.gpuDetectionService.getRenderNodes();
-    const knownPaths = new Set(knownRenderNodes.map((node) => node.path));
+    const graphicsInventory = await this.gpuDetectionService.getInventory();
+    const knownPaths = new Set(graphicsInventory.renderNodes.map((node) => node.path));
     const messages: ValidationMessage[] = [];
 
     for (const profile of config.profiles) {
@@ -71,6 +78,88 @@ export class ValidationService {
             level: "warning",
             message: `Render node "${app.render_node}" is not currently discoverable on this host.`
           });
+        }
+
+        if (app.runner.type !== "docker") {
+          continue;
+        }
+
+        const baseCreateJson = parseDockerBaseCreateJson(app.runner.base_create_json);
+        if (baseCreateJson.error) {
+          continue;
+        }
+
+        const envGraphicDeviceId = getDockerEnvValue(app.runner.env, "NVIDIA_VISIBLE_DEVICES");
+        const requestGraphicDeviceIds = getDockerBaseCreateNvidiaDeviceIds(app.runner.base_create_json);
+        const configuredGraphicDeviceId = getDockerRunnerGraphicDeviceId(app.runner);
+
+        if (requestGraphicDeviceIds.length > 1) {
+          messages.push({
+            path: `profiles.${profile.id}.apps.${app.title}.graphic_device`,
+            level: "warning",
+            message: "Multiple NVIDIA DeviceIDs are configured. The Graphic Device selector manages a single GPU per app."
+          });
+        }
+
+        if (envGraphicDeviceId && requestGraphicDeviceIds.length === 0) {
+          messages.push({
+            path: `profiles.${profile.id}.apps.${app.title}.graphic_device`,
+            level: "warning",
+            message: "NVIDIA_VISIBLE_DEVICES is set, but base_create_json has no matching NVIDIA DeviceRequests."
+          });
+        }
+
+        if (!envGraphicDeviceId && requestGraphicDeviceIds.length > 0) {
+          messages.push({
+            path: `profiles.${profile.id}.apps.${app.title}.graphic_device`,
+            level: "warning",
+            message: "base_create_json pins NVIDIA DeviceIDs, but NVIDIA_VISIBLE_DEVICES is not set."
+          });
+        }
+
+        if (
+          envGraphicDeviceId &&
+          requestGraphicDeviceIds.length > 0 &&
+          !requestGraphicDeviceIds.includes(envGraphicDeviceId)
+        ) {
+          messages.push({
+            path: `profiles.${profile.id}.apps.${app.title}.graphic_device`,
+            level: "warning",
+            message: "NVIDIA_VISIBLE_DEVICES and base_create_json DeviceIDs point to different GPUs."
+          });
+        }
+
+        if (configuredGraphicDeviceId) {
+          const selectedGraphicDevice = findGraphicDeviceById(
+            graphicsInventory.graphicDevices,
+            configuredGraphicDeviceId
+          );
+
+          if (!selectedGraphicDevice) {
+            messages.push({
+              path: `profiles.${profile.id}.apps.${app.title}.graphic_device`,
+              level: "warning",
+              message: `Graphic device "${configuredGraphicDeviceId}" is not currently discoverable on this host.`
+            });
+          }
+
+          if (app.render_node && selectedGraphicDevice) {
+            const renderNodeGraphicDevice = findGraphicDeviceByRenderNode(
+              graphicsInventory.graphicDevices,
+              app.render_node
+            );
+
+            if (
+              renderNodeGraphicDevice &&
+              renderNodeGraphicDevice.id !== selectedGraphicDevice.id
+            ) {
+              messages.push({
+                path: `profiles.${profile.id}.apps.${app.title}.graphic_device`,
+                level: "warning",
+                message: "Graphic Device and Render Node resolve to different physical GPUs."
+              });
+            }
+          }
         }
       }
     }

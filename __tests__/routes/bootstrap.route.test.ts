@@ -13,11 +13,17 @@ describe("GET /api/bootstrap", () => {
 
     await withEnv("WCP_CONFIG_FILE", configPath, async () => {
       const response = await bootstrap();
-      const payload = (await response.json()) as { config: { hostname: string }; configPath: string };
+      const payload = (await response.json()) as {
+        config: { hostname: string };
+        configPath: string;
+        runtime: { availableGraphicDevices: unknown[]; availableRenderNodes: unknown[] };
+      };
 
       expect(response.status).toBe(200);
       expect(payload.config.hostname).toBeDefined();
       expect(payload.configPath).toBe(configPath);
+      expect(Array.isArray(payload.runtime.availableGraphicDevices)).toBe(true);
+      expect(Array.isArray(payload.runtime.availableRenderNodes)).toBe(true);
     });
   });
 });

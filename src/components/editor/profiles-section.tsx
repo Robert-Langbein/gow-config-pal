@@ -1,12 +1,24 @@
 "use client";
 
-import type { BaseApp, DockerRunner, FieldCatalogEntry, ProcessRunner, Profile, RenderNodeInfo, WolfConfig } from "@/types/wolf";
+import type {
+  BaseApp,
+  DockerRunner,
+  FieldCatalogEntry,
+  GraphicDeviceInfo,
+  ProcessRunner,
+  Profile,
+  RenderNodeInfo,
+  WolfConfig
+} from "@/types/wolf";
+import { AppEnvEditor } from "@/components/editor/app-env-editor";
 import { Card } from "@/components/common/card";
 import { LabelWithHelp } from "@/components/common/label-with-help";
 import { ToggleSwitch } from "@/components/common/toggle-switch";
 import { PathPicker } from "@/components/editor/path-picker";
 import { UserCheck, Plus, Trash2, Box, Cpu, Settings2, Globe, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { patchDockerRunnerGraphicDevice, getDockerRunnerGraphicDeviceId, parseDockerBaseCreateJson } from "@/utils/docker-runner";
+import { findGraphicDeviceById, formatGraphicDeviceLabel, formatRenderNodeLabel } from "@/utils/graphics";
 
 function getCatalogEntry(catalog: FieldCatalogEntry[], path: string): FieldCatalogEntry | undefined {
   return catalog.find((entry) => entry.path === path);
@@ -56,6 +68,7 @@ function AppInstance({
   appIndex,
   catalog,
   renderNodes,
+  graphicDevices,
   onUpdate,
   onRemove
 }: {
@@ -63,10 +76,28 @@ function AppInstance({
   appIndex: number;
   catalog: FieldCatalogEntry[];
   renderNodes: RenderNodeInfo[];
+  graphicDevices: GraphicDeviceInfo[];
   onUpdate: (updater: (currentApp: BaseApp) => BaseApp) => void;
   onRemove: () => void;
 }) {
   const [isCollapsed, setIsCollapsed] = useState(true);
+  const selectedGraphicDeviceId =
+    app.runner.type === "docker" ? getDockerRunnerGraphicDeviceId(app.runner) : undefined;
+  const selectedGraphicDevice =
+    app.runner.type === "docker"
+      ? findGraphicDeviceById(graphicDevices, selectedGraphicDeviceId)
+      : undefined;
+  const manageableGraphicDevices = graphicDevices.filter((device) => device.manageable);
+  const baseCreateJsonState =
+    app.runner.type === "docker" ? parseDockerBaseCreateJson(app.runner.base_create_json) : { value: undefined };
+  const graphicDeviceDisabledReason =
+    app.runner.type !== "docker"
+      ? "Graphic Device is only available for Docker apps."
+      : baseCreateJsonState.error
+        ? "Graphic Device is locked until base_create_json contains valid JSON."
+        : manageableGraphicDevices.length === 0
+          ? "No manageable NVIDIA GPUs were discovered on this host."
+          : undefined;
 
   return (
     <div className={`bg-card rounded-[2rem] border border-border hover:border-primary/20 transition-all duration-500 shadow-sm overflow-hidden ${isCollapsed ? "hover:bg-muted/10" : "p-8"}`}>
@@ -132,49 +163,106 @@ function AppInstance({
               onChange={(nextValue) => onUpdate((current) => ({ ...current, icon_png_path: nextValue }))}
             />
 
-            <div className="grid grid-cols-2 gap-6">
-               <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                     <Settings2 size={14} className="text-primary/60" />
-                     <LabelWithHelp label="Engine Type" />
-                  </div>
-                  <select
-                    className="technical-input px-4 py-3 rounded-xl w-full bg-secondary/50"
-                    value={app.runner.type}
-                    onChange={(event) =>
-                      onUpdate((current) => 
-                        event.target.value === "process"
-                          ? { ...current, runner: { type: "process", run_cmd: "" } }
-                          : { ...current, runner: { 
-                              type: "docker", 
-                              name: "WolfApp", 
-                              image: "ghcr.io/games-on-whales/wolf-ui:main",
-                              mounts: [], env: [], devices: [], ports: [] 
-                            } }
-                      )
-                    }
-                  >
-                    <option value="docker">Docker Hub</option>
-                    <option value="process">Host Process</option>
-                  </select>
+            <div className="p-6 rounded-[1.5rem] bg-secondary/10 border border-white/5 space-y-6">
+               <div className="flex items-center gap-2">
+                  <div className="w-1 h-1 rounded-full bg-primary" />
+                  <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/60">Hardware Configuration</h5>
                </div>
-               <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                     <Globe size={14} className="text-primary/60" />
-                     <LabelWithHelp label="Render Node" />
+               
+               <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                  <div className="space-y-3">
+                     <div className="flex items-center gap-2">
+                        <Settings2 size={13} className="text-muted-foreground/40" />
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Engine Type</p>
+                     </div>
+                     <select
+                       className="technical-input px-4 py-3 rounded-xl w-full bg-secondary/30 text-sm"
+                       value={app.runner.type}
+                       onChange={(event) =>
+                         onUpdate((current) => 
+                           event.target.value === "process"
+                             ? { ...current, runner: { type: "process", run_cmd: "" } }
+                             : { ...current, runner: { 
+                                 type: "docker", 
+                                 name: "WolfApp", 
+                                 image: "ghcr.io/games-on-whales/wolf-ui:main",
+                                 mounts: [], env: [], devices: [], ports: [] 
+                               } }
+                         )
+                       }
+                     >
+                       <option value="docker">Docker Orchestration</option>
+                       <option value="process">Host Process</option>
+                     </select>
+                     <p className="text-[10px] leading-relaxed text-muted-foreground/30 font-medium px-1">
+                        How Wolf launches this application instance.
+                     </p>
                   </div>
-                  <select
-                    className="technical-input px-4 py-3 rounded-xl w-full bg-secondary/50"
-                    value={app.render_node ?? ""}
-                    onChange={(event) => onUpdate((current) => ({ ...current, render_node: event.target.value || undefined }))}
-                  >
-                    <option value="">Default Controller</option>
-                    {renderNodes.map((node) => (
-                      <option key={node.path} value={node.path}>
-                        {node.vendorName} • {node.path.split("/").pop()}
-                      </option>
-                    ))}
-                  </select>
+
+                  <div className="space-y-3">
+                     <div className="flex items-center gap-2">
+                        <Globe size={13} className="text-muted-foreground/40" />
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Render Node</p>
+                     </div>
+                     <select
+                       className="technical-input px-4 py-3 rounded-xl w-full bg-secondary/30 text-sm"
+                       value={app.render_node ?? ""}
+                       onChange={(event) => onUpdate((current) => ({ ...current, render_node: event.target.value || undefined }))}
+                     >
+                       <option value="">Default Controller</option>
+                       {renderNodes.map((node) => (
+                         <option key={node.path} value={node.path}>
+                           {formatRenderNodeLabel(node)}
+                         </option>
+                       ))}
+                     </select>
+                     <p className="text-[10px] leading-relaxed text-muted-foreground/30 font-medium px-1">
+                        Optional override for the display render node.
+                     </p>
+                  </div>
+
+                  <div className="space-y-3">
+                     <div className="flex items-center gap-2">
+                        <Cpu size={13} className="text-muted-foreground/40" />
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Graphic Device</p>
+                     </div>
+                     <select
+                       className="technical-input px-4 py-3 rounded-xl w-full bg-secondary/30 text-sm"
+                       value={selectedGraphicDevice?.id ?? selectedGraphicDeviceId ?? ""}
+                       disabled={Boolean(graphicDeviceDisabledReason)}
+                       onChange={(event) =>
+                         onUpdate((current) =>
+                           updateDockerRunner(current, (runner) =>
+                             patchDockerRunnerGraphicDevice(
+                               runner,
+                               findGraphicDeviceById(graphicDevices, event.target.value)
+                             )
+                           )
+                         )
+                       }
+                     >
+                       <option value="">No dedicated GPU pinning</option>
+                       {selectedGraphicDeviceId && !selectedGraphicDevice ? (
+                         <option value={selectedGraphicDeviceId}>
+                           Unavailable: {selectedGraphicDeviceId}
+                         </option>
+                       ) : null}
+                       {manageableGraphicDevices.map((device) => (
+                         <option key={device.id} value={device.id}>
+                           {formatGraphicDeviceLabel(device)}
+                         </option>
+                       ))}
+                     </select>
+                     {graphicDeviceDisabledReason ? (
+                        <p className="text-[9px] leading-relaxed text-amber-500/60 font-medium px-1 italic">
+                           {graphicDeviceDisabledReason}
+                        </p>
+                     ) : (
+                        <p className="text-[10px] leading-relaxed text-muted-foreground/30 font-medium px-1">
+                           Pin instance to a concrete hardware GPU.
+                        </p>
+                     )}
+                  </div>
                </div>
             </div>
           </div>
@@ -182,7 +270,7 @@ function AppInstance({
           <div className="space-y-8 bg-secondary/20 p-8 rounded-[1.5rem] border border-white/5">
              <div className="space-y-6">
                 <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/60">Execution Framework</h5>
-                <div className="space-y-4">
+                <div className="space-y-4 flex flex-col">
                   <ToggleSwitch
                     checked={app.start_virtual_compositor ?? false}
                     onChange={(nextValue) => onUpdate((current) => ({ ...current, start_virtual_compositor: nextValue }))}
@@ -230,21 +318,14 @@ function AppInstance({
                          }
                        />
                     </div>
-                    <div className="space-y-2">
-                       <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Environment (KEY=VAL)</p>
-                       <textarea
-                         className="technical-input px-4 py-3 text-sm rounded-xl w-full h-32 font-mono scrollbar-hide"
-                         value={app.runner.env.join("\n")}
-                         onChange={(event) =>
-                           onUpdate((current) =>
-                             updateDockerRunner(current, (runner) => ({
-                               ...runner,
-                               env: event.target.value.split("\n").filter(Boolean)
-                             }))
-                           )
-                         }
-                       />
-                    </div>
+                    <AppEnvEditor
+                      runner={app.runner}
+                      onRunnerChange={(nextRunner) =>
+                        onUpdate((current) =>
+                          updateDockerRunner(current, () => nextRunner)
+                        )
+                      }
+                    />
                   </div>
                </div>
              ) : (
@@ -278,11 +359,13 @@ export function ProfilesSection({
   config,
   catalog,
   renderNodes,
+  graphicDevices,
   onConfigChange
 }: Readonly<{
   config: WolfConfig;
   catalog: FieldCatalogEntry[];
   renderNodes: RenderNodeInfo[];
+  graphicDevices: GraphicDeviceInfo[];
   onConfigChange: (nextConfig: WolfConfig) => void;
 }>) {
   function updateProfile(profileIndex: number, updater: (profile: Profile) => Profile) {
@@ -424,6 +507,7 @@ export function ProfilesSection({
                         appIndex={appIndex}
                         catalog={catalog}
                         renderNodes={renderNodes}
+                        graphicDevices={graphicDevices}
                         onRemove={() =>
                           updateProfile(profileIndex, (current) => ({
                             ...current,

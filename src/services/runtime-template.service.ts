@@ -39,7 +39,7 @@ export class RuntimeTemplateService {
   public async getSnapshot(): Promise<RuntimeSnapshot> {
     const containerInspect = await this.findWolfContainerInspect();
     const env = this.pickWolfEnv(containerInspect?.Config.Env ?? []);
-    const renderNodes = await this.gpuDetectionService.getRenderNodes(env.WOLF_RENDER_NODE);
+    const graphicsInventory = await this.gpuDetectionService.getInventory(env.WOLF_RENDER_NODE);
     const templatePath = containerInspect
       ? await this.findTemplatePath(containerInspect.Name.replace(/^\//, ""))
       : null;
@@ -69,7 +69,8 @@ export class RuntimeTemplateService {
           }
         : undefined,
       env,
-      availableRenderNodes: renderNodes,
+      availableRenderNodes: graphicsInventory.renderNodes,
+      availableGraphicDevices: graphicsInventory.graphicDevices,
       warnings,
       canManageRuntime: Boolean(containerInspect)
     };

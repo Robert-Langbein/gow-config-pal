@@ -42,4 +42,60 @@ describe("POST /api/validate", () => {
 
     expect(response.status).toBe(422);
   });
+
+  it("rejects malformed docker env entries in structured drafts", async () => {
+    const service = new WolfConfigService();
+    const config = service.parseToml(await fs.readFile("config.toml", "utf8"));
+    const firstApp = config.profiles[0]?.apps[0];
+    if (!firstApp || firstApp.runner.type !== "docker") {
+      throw new Error("Expected the repository config to contain a docker-based first app.");
+    }
+
+    firstApp.runner.env = ["BROKEN_ENV_ENTRY"];
+
+    const response = await validate(
+      new Request("http://localhost/api/validate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          mode: "structured",
+          draftConfig: config
+        })
+      })
+    );
+    const payload = (await response.json()) as { messages: Array<{ message: string }> };
+
+    expect(response.status).toBe(422);
+    expect(payload.messages.some((message) => message.message.includes("malformed"))).toBe(true);
+  });
+
+  it("keeps duplicate docker env keys as warnings", async () => {
+    const service = new WolfConfigService();
+    const config = service.parseToml(await fs.readFile("config.toml", "utf8"));
+    const firstApp = config.profiles[0]?.apps[0];
+    if (!firstApp || firstApp.runner.type !== "docker") {
+      throw new Error("Expected the repository config to contain a docker-based first app.");
+    }
+
+    firstApp.runner.env = ["PROTON_LOG=0", "PROTON_LOG=1"];
+
+    const response = await validate(
+      new Request("http://localhost/api/validate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          mode: "structured",
+          draftConfig: config
+        })
+      })
+    );
+    const payload = (await response.json()) as { messages: Array<{ message: string }> };
+
+    expect(response.status).toBe(200);
+    expect(payload.messages.some((message) => message.message.includes("defined multiple times"))).toBe(true);
+  });
 });

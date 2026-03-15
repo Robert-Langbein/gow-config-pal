@@ -1,4 +1,9 @@
-import type { FieldCatalogEntry, WolfRuntimeEnvKey } from "@/types/wolf";
+import type {
+  AppEnvFieldDefinition,
+  FieldCatalogEntry,
+  RuntimeEnvFieldDefinition,
+  WolfRuntimeEnvKey
+} from "@/types/wolf";
 
 export const DEFAULT_CONFIG_VERSION = 6;
 
@@ -15,6 +20,152 @@ export const WOLF_RUNTIME_ENV_KEYS: WolfRuntimeEnvKey[] = [
   "WOLF_RENDER_NODE",
   "WOLF_ENCODER_NODE",
   "WOLF_DOCKER_FAKE_UDEV_PATH"
+];
+
+export const WOLF_RUNTIME_ENV_FIELDS: RuntimeEnvFieldDefinition[] = [
+  {
+    key: "WOLF_CFG_FILE",
+    label: "Wolf Config File",
+    description: "Absolute path inside the Wolf container to the active config.toml.",
+    input: "text"
+  },
+  {
+    key: "WOLF_PRIVATE_KEY_FILE",
+    label: "Private Key File",
+    description: "TLS private key used by Wolf for pairing and encrypted Moonlight traffic.",
+    input: "text"
+  },
+  {
+    key: "WOLF_PRIVATE_CERT_FILE",
+    label: "Private Certificate File",
+    description: "TLS certificate presented by Wolf to Moonlight clients during pairing and sessions.",
+    input: "text"
+  },
+  {
+    key: "XDG_RUNTIME_DIR",
+    label: "XDG Runtime Directory",
+    description: "Runtime directory for sockets and session state such as Wayland, PulseAudio, or PipeWire endpoints.",
+    input: "text"
+  },
+  {
+    key: "WOLF_PULSE_IMAGE",
+    label: "Pulse Image",
+    description: "Optional container image Wolf uses when it launches its managed audio server stack.",
+    input: "text"
+  },
+  {
+    key: "WOLF_STOP_CONTAINER_ON_EXIT",
+    label: "Stop Container On Exit",
+    description: "When enabled, Wolf asks its supervisor to stop the container after the streaming session exits.",
+    input: "text"
+  },
+  {
+    key: "WOLF_DOCKER_SOCKET",
+    label: "Docker Socket",
+    description: "Path to the Docker socket Wolf uses for runtime orchestration and child container management.",
+    input: "text"
+  },
+  {
+    key: "NVIDIA_DRIVER_VOLUME_NAME",
+    label: "NVIDIA Driver Volume",
+    description: "Mounted Docker volume name that exposes NVIDIA driver files to the Wolf runtime.",
+    input: "text"
+  },
+  {
+    key: "HOST_APPS_STATE_FOLDER",
+    label: "Apps State Folder",
+    description: "Host directory where Wolf persists app state and related runtime artifacts.",
+    input: "text"
+  },
+  {
+    key: "WOLF_RENDER_NODE",
+    label: "Runtime Render Node",
+    description: "Default render node Wolf uses for application rendering.",
+    input: "select"
+  },
+  {
+    key: "WOLF_ENCODER_NODE",
+    label: "Runtime Encoder Node",
+    description: "Optional render node used for hardware video encoding. Falls back to the render node when unset.",
+    input: "select"
+  },
+  {
+    key: "WOLF_DOCKER_FAKE_UDEV_PATH",
+    label: "Fake Udev Path",
+    description: "Optional fake udev database path exposed to the Wolf container for device discovery compatibility.",
+    input: "text"
+  }
+];
+
+export const APP_ENV_FIELD_DEFINITIONS: AppEnvFieldDefinition[] = [
+  {
+    key: "PROTON_LOG",
+    label: "Proton Logging",
+    description: "Controls Proton log generation. Disable logs for normal play, enable only when troubleshooting launch issues.",
+    input: "select",
+    options: [
+      { label: "Disabled", value: "0" },
+      { label: "Enabled", value: "1" }
+    ],
+    defaultValue: "0",
+    runnerTypes: ["docker"]
+  },
+  {
+    key: "RUN_SWAY",
+    label: "Run Sway",
+    description: "Starts the Sway compositor inside the container. Required for most full desktop and Steam-style sessions.",
+    input: "select",
+    options: [
+      { label: "Enabled", value: "true" },
+      { label: "Disabled", value: "false" }
+    ],
+    defaultValue: "true",
+    runnerTypes: ["docker"]
+  },
+  {
+    key: "GOW_REQUIRED_DEVICES",
+    label: "Required Devices",
+    description: "Space-separated host device globs that must be available to the app container at startup.",
+    input: "textarea",
+    placeholder: "/dev/input/* /dev/dri/* /dev/nvidia*",
+    defaultValue: "/dev/input/* /dev/dri/* /dev/nvidia*",
+    runnerTypes: ["docker"]
+  },
+  {
+    key: "NVIDIA_VISIBLE_DEVICES",
+    label: "NVIDIA Visible Devices",
+    description: "Pinned NVIDIA GPU UUID exposed to the container runtime. This key is managed through the Graphic Device selector.",
+    input: "text",
+    managedBy: "graphic-device",
+    runnerTypes: ["docker"]
+  },
+  {
+    key: "NVIDIA_DRIVER_CAPABILITIES",
+    label: "NVIDIA Driver Capabilities",
+    description: "Requested NVIDIA driver feature set inside the container. `all` mirrors the current Wolf app presets.",
+    input: "text",
+    defaultValue: "all",
+    runnerTypes: ["docker"]
+  },
+  {
+    key: "STEAM_ARGS",
+    label: "Steam Arguments",
+    description: "Extra launch arguments passed to the Steam or desktop wrapper inside the Games on Whales image.",
+    input: "text",
+    placeholder: "-no-bigpicture -noreactlogin",
+    defaultValue: "-no-bigpicture -noreactlogin",
+    runnerTypes: ["docker"]
+  },
+  {
+    key: "STEAM_STARTUP_FLAGS",
+    label: "Steam Startup Flags",
+    description: "Additional Steam startup flags used by the Steam image before the client UI appears.",
+    input: "text",
+    placeholder: "-nogamepadui",
+    defaultValue: "-nogamepadui",
+    runnerTypes: ["docker"],
+    imagePatterns: ["ghcr.io/games-on-whales/steam"]
+  }
 ];
 
 export const FIELD_CATALOG: FieldCatalogEntry[] = [

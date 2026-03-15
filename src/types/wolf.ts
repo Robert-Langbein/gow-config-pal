@@ -120,6 +120,7 @@ export interface WolfConfig {
 export interface FieldOption {
   label: string;
   value: string;
+  description?: string;
 }
 
 export interface FieldCatalogEntry {
@@ -137,11 +138,46 @@ export interface RenderNodeInfo {
   id: string;
   path: string;
   name: string;
+  label: string;
   vendorName: string;
   vendorId?: string;
   driverName?: string;
   devicePath?: string;
+  pciBusId?: string;
+  graphicDeviceId?: string;
+  graphicDeviceLabel?: string;
   selected?: boolean;
+}
+
+export interface GraphicDeviceInfo {
+  id: string;
+  name: string;
+  label: string;
+  vendorName: string;
+  vendorId?: string;
+  driverName?: string;
+  devicePath?: string;
+  pciBusId?: string;
+  nvidiaName?: string;
+  nvidiaUuid?: string;
+  manageable: boolean;
+  renderNodes: RenderNodeInfo[];
+  selected?: boolean;
+}
+
+export interface DockerDeviceRequest {
+  Driver?: string;
+  DeviceIDs?: string[];
+  Capabilities?: string[][];
+  [key: string]: unknown;
+}
+
+export interface DockerBaseCreateConfig {
+  HostConfig?: {
+    DeviceRequests?: DockerDeviceRequest[];
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
 }
 
 export interface DockerContainerSummary {
@@ -173,11 +209,49 @@ export type WolfRuntimeEnvKey =
 
 export type RuntimeEnvPatch = Partial<Record<WolfRuntimeEnvKey, string>>;
 
+export interface RuntimeEnvFieldDefinition {
+  key: WolfRuntimeEnvKey;
+  label: string;
+  description: string;
+  input: "text" | "select";
+}
+
+export interface AppEnvFieldDefinition {
+  key: string;
+  label: string;
+  description: string;
+  input: "text" | "textarea" | "select";
+  options?: FieldOption[];
+  placeholder?: string;
+  defaultValue?: string;
+  managedBy?: "graphic-device";
+  runnerTypes?: RunnerConfig["type"][];
+  imagePatterns?: string[];
+}
+
+export interface ParsedDockerEnvEntry {
+  index: number;
+  raw: string;
+  key: string | null;
+  value: string;
+  malformed: boolean;
+  duplicate: boolean;
+  definition?: AppEnvFieldDefinition;
+}
+
+export interface DockerEnvIssue {
+  type: "duplicate" | "malformed";
+  index: number;
+  raw: string;
+  key?: string;
+}
+
 export interface RuntimeSnapshot {
   container?: DockerContainerSummary;
   template?: RuntimeTemplateSummary;
   env: Partial<Record<WolfRuntimeEnvKey, string>>;
   availableRenderNodes: RenderNodeInfo[];
+  availableGraphicDevices: GraphicDeviceInfo[];
   warnings: string[];
   canManageRuntime: boolean;
 }
