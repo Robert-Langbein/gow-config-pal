@@ -1,0 +1,25 @@
+services:
+  gow-config-pal:
+    container_name: gow-config-pal
+    build:
+      context: .
+    image: gow-config-pal:local
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      WCP_CONFIG_FILE: /mnt/user/appdata/wolf/cfg/config.toml
+      WCP_BACKUP_DIR: /mnt/user/appdata/wolf/cfg/.wolf-config-pal-backups
+      WCP_DOCKER_TEMPLATE_DIRS: /boot/config/plugins/dockerMan/templates-user,/boot/config/plugins/dockerMan/templates
+      WCP_WOLF_CONTAINER_NAME: wolf
+      # Set this in your shell or .env before starting the stack.
+      WCP_MUTATION_TOKEN: ${WCP_MUTATION_TOKEN:?Set WCP_MUTATION_TOKEN before starting docker compose}
+    volumes:
+      # Keep the same absolute host paths so the in-app file browser can resolve real Unraid paths.
+      - /mnt:/mnt:rw
+      - /boot/config:/boot/config:rw
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /sys/class/drm:/sys/class/drm:ro
+      - /dev/dri:/dev/dri
