@@ -1,0 +1,68 @@
+@config "../../tailwind.config.ts";
+@import "tailwindcss";
+
+:root {
+  --background: 210 20% 98%;
+  --foreground: 210 10% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 10% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 210 10% 12%;
+  --primary: 158 95% 35%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 20% 95%;
+  --secondary-foreground: 210 10% 12%;
+  --muted: 210 20% 92%;
+  --muted-foreground: 210 5% 45%;
+  --accent: 158 95% 35%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 210 20% 90%;
+  --input: 210 20% 90%;
+  --ring: 158 95% 35%;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: 160 15% 4%;
+  --foreground: 160 5% 98%;
+  --card: 160 12% 7%;
+  --card-foreground: 160 5% 98%;
+  --popover: 160 12% 7%;
+  --popover-foreground: 160 5% 98%;
+  --primary: 158 95% 42%;
+  --primary-foreground: 160 10% 5%;
+  --secondary: 160 12% 10%;
+  --secondary-foreground: 160 5% 98%;
+  --muted: 160 8% 12%;
+  --muted-foreground: 160 5% 75%;
+  --accent: 158 95% 42%;
+  --accent-foreground: 160 10% 5%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 160 5% 98%;
+  --border: 160 5% 15%;
+  --input: 160 5% 15%;
+  --ring: 158 95% 42%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  input, select, textarea, code, pre {
+    @apply font-mono;
+  }
+}
+
+.glass-panel {
+  @apply bg-card/60 backdrop-blur-md border border-white/5 shadow-2xl transition-all duration-300;
+}
+
+.technical-input {
+  @apply bg-secondary/50 border-input hover:border-primary/50 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all duration-200;
+}

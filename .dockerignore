@@ -1,0 +1,9 @@
+.git
+.next
+.wolf-config-pal-backups
+__tests__
+coverage
+config.toml
+node_modules
+npm-debug.log*
+tsconfig.tsbuildinfo

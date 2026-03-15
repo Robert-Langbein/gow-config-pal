@@ -1,0 +1,714 @@
+config_version = 6
+hostname = 'Wolf'
+uuid = 'cda527a5-506b-43ad-ad3c-cb7138bd0c60'
+
+[gstreamer.audio]
+default_audio_params = 'queue max-size-buffers=3 leaky=downstream ! audiorate ! audioconvert'
+default_opus_encoder = 'opusenc bitrate={bitrate} bitrate-type=cbr frame-size={packet_duration} bandwidth=fullband audio-type=restricted-lowdelay max-payload-size=1400'
+default_sink = '''rtpmoonlightpay_audio name=moonlight_pay packet_duration={packet_duration} encrypt={encrypt} aes_key="{aes_key}" aes_iv="{aes_iv}" !
+appsink name=wolf_udp_sink'''
+default_source = 'interpipesrc name=interpipesrc_{}_audio listen-to={session_id}_audio is-live=true stream-sync=restart-ts max-bytes=0 max-buffers=3 block=false'
+
+[gstreamer.video]
+default_sink = '''rtpmoonlightpay_video name=moonlight_pay payload_size={payload_size} fec_percentage={fec_percentage} min_required_fec_packets={min_required_fec_packets} !
+appsink sync=false name=wolf_udp_sink
+'''
+default_source = 'interpipesrc name=interpipesrc_{}_video listen-to={session_id}_video is-live=true stream-sync=restart-ts max-bytes=0 max-buffers=1 leaky-type=downstream'
+
+    [gstreamer.video.defaults.nvcodec]
+    video_params = '''cudaupload !
+cudaconvertscale add-borders=true !
+video/x-raw(memory:CUDAMemory), width={width}, height={height}, chroma-site={color_range}, format=NV12, colorimetry={color_space}, pixel-aspect-ratio=1/1'''
+    video_params_zero_copy = '''cudaupload !
+cudaconvertscale add-borders=true !
+video/x-raw(memory:CUDAMemory),format=NV12, width={width}, height={height}, pixel-aspect-ratio=1/1
+'''
+
+    [gstreamer.video.defaults.qsv]
+    video_params = '''videoconvertscale !
+video/x-raw, chroma-site={color_range}, width={width}, height={height}, format=NV12,
+colorimetry={color_space}, pixel-aspect-ratio=1/1'''
+    video_params_zero_copy = '''vapostproc add-borders=true !
+video/x-raw(memory:VAMemory), format=NV12, width={width}, height={height}, pixel-aspect-ratio=1/1'''
+
+    [gstreamer.video.defaults.va]
+    video_params = '''vapostproc add-borders=true !
+video/x-raw, chroma-site={color_range}, width={width}, height={height}, format=NV12,
+colorimetry={color_space}, pixel-aspect-ratio=1/1'''
+    video_params_zero_copy = '''vapostproc add-borders=true !
+video/x-raw(memory:VAMemory), format=NV12, width={width}, height={height}, pixel-aspect-ratio=1/1'''
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'nvav1enc', 'cudaconvertscale', 'cudaupload' ]
+    encoder_pipeline = '''nvav1enc gop-size=-1 bitrate={bitrate} rc-mode=cbr zerolatency=true preset=p1 tune=ultra-low-latency multi-pass=two-pass-quarter !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'nvcodec'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'vaav1enc', 'vapostproc' ]
+    encoder_pipeline = '''vaav1enc ref-frames=1 bitrate={bitrate} cpb-size={bitrate} key-int-max=1024 rate-control=cqp target-usage=6 !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'vaav1lpenc', 'vapostproc' ]
+    encoder_pipeline = '''vaav1lpenc ref-frames=1 bitrate={bitrate} cpb-size={bitrate} key-int-max=1024 rate-control=cqp target-usage=6 !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'qsvav1enc', 'vapostproc' ]
+    encoder_pipeline = '''qsvav1enc gop-size=0 ref-frames=1 bitrate={bitrate} rate-control=cbr low-latency=1 target-usage=6 !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'qsv'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'av1enc' ]
+    encoder_pipeline = '''av1enc usage-profile=realtime end-usage=vbr target-bitrate={bitrate} !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'aom'
+    video_params = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+    video_params_zero_copy = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'nvh264enc', 'cudaconvertscale', 'cudaupload' ]
+    encoder_pipeline = '''nvh264enc preset=low-latency-hq zerolatency=true gop-size=0 rc-mode=cbr-ld-hq bitrate={bitrate} aud=false !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'nvcodec'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'vah264enc', 'vapostproc' ]
+    encoder_pipeline = '''vah264enc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={bitrate} key-int-max=1024 rate-control=cqp target-usage=6 !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'vah264lpenc', 'vapostproc' ]
+    encoder_pipeline = '''vah264lpenc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={bitrate} key-int-max=1024 rate-control=cqp target-usage=6 !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'qsvh264enc', 'vapostproc' ]
+    encoder_pipeline = '''qsvh264enc b-frames=0 gop-size=0 idr-interval=1 ref-frames=1 bitrate={bitrate} rate-control=cbr target-usage=6  !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'qsv'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'x264enc' ]
+    encoder_pipeline = '''x264enc pass=qual tune=zerolatency speed-preset=superfast b-adapt=false bframes=0 ref=1
+sliced-threads=true threads={slices_per_frame} option-string="slices={slices_per_frame}:keyint=infinite:open-gop=0"
+b-adapt=false bitrate={bitrate} aud=false !
+video/x-h264, profile=high, stream-format=byte-stream'''
+    plugin_name = 'x264'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'nvh265enc', 'cudaconvertscale', 'cudaupload' ]
+    encoder_pipeline = '''nvh265enc gop-size=-1 bitrate={bitrate} aud=false rc-mode=cbr zerolatency=true preset=p1 tune=ultra-low-latency multi-pass=two-pass-quarter !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'nvcodec'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'vah265enc', 'vapostproc' ]
+    encoder_pipeline = '''vah265enc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={bitrate} key-int-max=1024 rate-control=cqp target-usage=6 !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'qsvh265enc', 'vapostproc' ]
+    encoder_pipeline = '''qsvh265enc b-frames=0 gop-size=0 idr-interval=1 ref-frames=1 bitrate={bitrate} rate-control=cbr low-latency=1 target-usage=6 !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'qsv'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'vah265lpenc', 'vapostproc' ]
+    encoder_pipeline = '''vah265lpenc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={bitrate} key-int-max=1024 rate-control=cqp target-usage=6 !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'x265enc' ]
+    encoder_pipeline = '''x265enc tune=zerolatency speed-preset=superfast bitrate={bitrate}
+option-string="info=0:keyint=-1:qp=28:repeat-headers=1:slices={slices_per_frame}:aud=0:annexb=1:log-level=3:open-gop=0:bframes=0:intra-refresh=0" !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'x265'
+    video_params = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+    video_params_zero_copy = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+
+[[paired_clients]]
+app_state_folder = '5678105411463063793'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICvzCCAaegAwIBAgIBADANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQDDBhOVklE
+SUEgR2FtZVN0cmVhbSBDbGllbnQwHhcNMjUwMjA1MTQ1ODEzWhcNNDUwMTMxMTQ1
+ODEzWjAjMSEwHwYDVQQDDBhOVklESUEgR2FtZVN0cmVhbSBDbGllbnQwggEiMA0G
+CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC41dWS1IbBTkPlaMkBCpqkdrUI8RGV
+xnu0/gYtVNaGaddIFrjtG2lD7oMwtz8cXsRfEY7o/G2NYKNJPQILjuoCjmlt+SNx
+ZMo2ee7f2+7KQtu8CrEfHHhJJ+f+tGX6df8mWtWFa21PZDAc1jkjP9tDvcmVMPca
+a2+yDEMYKC6EGykfz+/QNB9+y8yvs0H5XgkSMkkOIPimO/nAlLSEP7CaLroCa8CO
+byMLGRTQEThvUgu2hDedk4bSYZmqyawW4PbpEqG8bDfcngckU8DqOrNOtdoPChb4
+qGqwEiagpYH0LsOboY2qxPNHL3zQeXl8YkCmMcY9knX4bzu6luiGUnvVAgMBAAEw
+DQYJKoZIhvcNAQELBQADggEBAF+79KKf9IVcKAoLcC9jwaZysXygPxdCGPoyIsC2
+aqUCRxBsh244dCTYYEvDzCMoJxEksIBBNmhONihgANPy+yy+jW/4m1gIu60Dy4g6
+0ev5KPA8hDdXTSDZjoVS/YXEOC8kpbmi+tla1mxSSRk69KvUH3ZHmKu9vioQxQ1C
+PGFkRQ9wUefXpjrO8yU30ujAXWzjymQMgXX+cJW0Qh8MvXtPRj0rucwUSM/6k85u
+kbOx0CG1DPNyr/PHxU3x/u3LiFIFf2GykqfLk0we3IRRj/A20odjs9Rdj4dPvlEZ
+bHreho9RMLui78Le9uuAjUWf1/u8RH6rp92Vi9ZTioVIggY=
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[paired_clients]]
+app_state_folder = '5678105411463063793'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICxjCCAa6gAwIBAgIIC3xxvIhANaAwDQYJKoZIhvcNAQELBQAwIzEhMB8GA1UE
+AwwYTlZJRElBIEdhbWVTdHJlYW0gQ2xpZW50MB4XDTI1MTExNDA2NTg0M1oXDTQ1
+MTExNDA2NTg0M1owIzEhMB8GA1UEAwwYTlZJRElBIEdhbWVTdHJlYW0gQ2xpZW50
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0M8USDE/j8A2XqrMhCVO
+aehE0vDlA9Vqpm60JHlr8YnxlxAX/ZutA0Y4yZhZeEHzzhR5Sj/ffw0WPC9tvsxk
+TQjxk/XcLPG+JHLI6VO93etpeg+FfOvAyMXtw5eRafJqriO4yX531p6+/mN1l2LK
+CMbRVhtJNxXWf4md3LtsAKIv8fLOsKae781sOifYFRxfp7w+pih7yLnYXON3F04G
+99rkcoRTdf9HSC9XSd/rEJWGTuTw9lzQGhzU9C0RHhQ6SVXRNrh6ZUUQygaqVbKo
+c9fHZK81xcwoE8Me0UDoJ7Z3M9yWgYFUddWyds9aNNGtevBuiTbbXodRv6LhS0s6
+1QIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQCz4460Je3BDTziFtq8ZMa4N/R/P3Vl
+bJQfvfeUE2C60laUJGIVirr7s0U0WODSrWkDuIoFh2U/7LWR9S0yYgdZ8KjPelmP
+NB+V3ywdW+fOglCm+USeouIYarzJEKrK63iejkGU0iUQUtBVYyQyyI9+ChSFb9d1
+Rrf3iUCj3git7D496yxLAFMF2+NkkxTN5XYTPsd0aOfWPP2vFqRTB9oW2ikFMdxU
+Km2RrCIqdSh7cN/8jvmWeiCy3MX78PB4QK2CNoRbLpguDR9aKSE4fMWJrtwgdTF6
+k92nBrjOLyqPBLXBHZqcry4pnQqcUjs1IVfXWIqGQhNKTiROCSnnAICr
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[paired_clients]]
+app_state_folder = '5678105411463063793'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICvzCCAaegAwIBAgIBADANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQDDBhOVklE
+SUEgR2FtZVN0cmVhbSBDbGllbnQwHhcNMjQwODA2MDY0MjI5WhcNNDQwODAxMDY0
+MjI5WjAjMSEwHwYDVQQDDBhOVklESUEgR2FtZVN0cmVhbSBDbGllbnQwggEiMA0G
+CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDTZX4u+3IBLYv67GT3r3pAQyBLYf05
+2PzVoQAn1Zbl5zWLgtK/7iiWbKuYnZHI0/JzvzUhJpIC9OeItq99WF8BRqPZgArP
+7YBDU0kozvMU1mOoVJfJwdnQXsU5GQifKxyt1hNL8cj1e+Mv/itAnAgoIl1NQB8H
+000U4ulOXx7bhnePUphGaCm8R+TfAdjdJ+vIPJ4K3p4ABbEPtkytB8hZ7qXrnNSY
+7VeBeeDqAYphcS9N0++f7sMvuxI/QvE3ClGVNjJeEIJiOBT7ayDD29SKXr2qf2q7
+C8FHn8eDjl+gQr811YwRlVIJSooHc1uWry69wKVGvDt7Mfc/gAmv3iczAgMBAAEw
+DQYJKoZIhvcNAQELBQADggEBAIENe+WJO3IhNsj/EbqwlJa8QcnAcPEXaihYaO3U
+pq1V4t7nUcBYomP0g7w/76XIExN0PqFpRRtCpxltL69lmHxRP+1eKv/7Kk6A2HNj
+n7gRBImubok1K5LS+gSmW3JzawLCdzDsuiB05/uvOVXlcqmF1HvorRaOgDXTtiqn
+bKjYSHKydW+rRh8xSqoe6yege/N0oLGt8+/S4GOZvRvmpnuzvfXNDfTTwaHtztS6
+wiYQkrosp/HWI3LaBvQkENqpupyfuC4T1vFjb1Z6c9Bqe9QhxNz9YgXsbRAiv8XE
+8gy3yy/jUQoCf10XBkaNvC0dnHxEZPBQ5Y5E+P0fpsDanuM=
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[paired_clients]]
+app_state_folder = '5678105411463063793'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICvzCCAaegAwIBAgIBADANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQDDBhOVklE
+SUEgR2FtZVN0cmVhbSBDbGllbnQwHhcNMjQwODA2MDY0MjI5WhcNNDQwODAxMDY0
+MjI5WjAjMSEwHwYDVQQDDBhOVklESUEgR2FtZVN0cmVhbSBDbGllbnQwggEiMA0G
+CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDTZX4u+3IBLYv67GT3r3pAQyBLYf05
+2PzVoQAn1Zbl5zWLgtK/7iiWbKuYnZHI0/JzvzUhJpIC9OeItq99WF8BRqPZgArP
+7YBDU0kozvMU1mOoVJfJwdnQXsU5GQifKxyt1hNL8cj1e+Mv/itAnAgoIl1NQB8H
+000U4ulOXx7bhnePUphGaCm8R+TfAdjdJ+vIPJ4K3p4ABbEPtkytB8hZ7qXrnNSY
+7VeBeeDqAYphcS9N0++f7sMvuxI/QvE3ClGVNjJeEIJiOBT7ayDD29SKXr2qf2q7
+C8FHn8eDjl+gQr811YwRlVIJSooHc1uWry69wKVGvDt7Mfc/gAmv3iczAgMBAAEw
+DQYJKoZIhvcNAQELBQADggEBAIENe+WJO3IhNsj/EbqwlJa8QcnAcPEXaihYaO3U
+pq1V4t7nUcBYomP0g7w/76XIExN0PqFpRRtCpxltL69lmHxRP+1eKv/7Kk6A2HNj
+n7gRBImubok1K5LS+gSmW3JzawLCdzDsuiB05/uvOVXlcqmF1HvorRaOgDXTtiqn
+bKjYSHKydW+rRh8xSqoe6yege/N0oLGt8+/S4GOZvRvmpnuzvfXNDfTTwaHtztS6
+wiYQkrosp/HWI3LaBvQkENqpupyfuC4T1vFjb1Z6c9Bqe9QhxNz9YgXsbRAiv8XE
+8gy3yy/jUQoCf10XBkaNvC0dnHxEZPBQ5Y5E+P0fpsDanuM=
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[profiles]]
+id = 'moonlight-profile-id-alpha'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://raw.githubusercontent.com/games-on-whales/wolf-ui/refs/heads/main/src/Icons/wolf_ui_icon.png'
+    start_virtual_compositor = true
+    title = 'Wolf UI'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+        "IpcMode": "host",
+        "CapAdd": ["NET_RAW", "MKNOD", "NET_ADMIN", "SYS_ADMIN", "SYS_NICE"],
+        "Privileged": false,
+        "DeviceCgroupRules": ["c 13:* rmw", "c 244:* rmw"]
+      }
+    }'''
+        devices = []
+        env = [
+            'GOW_REQUIRED_DEVICES=/dev/input/event* /dev/dri/* /dev/nvidia*',
+            'WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock',
+            'WOLF_UI_AUTOUPDATE=False',
+            'LOGLEVEL=INFO'
+        ]
+        image = 'ghcr.io/games-on-whales/wolf-ui:main'
+        mounts = [ '/var/run/wolf/wolf.sock:/var/run/wolf/wolf.sock' ]
+        name = 'Wolf-UI'
+        ports = []
+        type = 'docker'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://raw.githubusercontent.com/games-on-whales/wolf/refs/heads/stable/docs/images/test_ball_icon.png'
+    start_audio_server = false
+    start_virtual_compositor = false
+    title = 'Test ball'
+
+        [profiles.apps.audio]
+        source = 'audiotestsrc wave=ticks is-live=true'
+
+        [profiles.apps.runner]
+        run_cmd = "sh -c \"while :; do echo 'running...'; sleep 10; done\""
+        type = 'process'
+
+        [profiles.apps.video]
+        source = '''videotestsrc pattern=ball flip=true is-live=true !
+video/x-raw, framerate={fps}/1
+'''
+
+[[profiles]]
+id = 'moonlight-profile-id'
+name = 'User'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://games-on-whales.github.io/wildlife/apps/xfce/assets/icon.png'
+    start_virtual_compositor = true
+    title = 'Desktop'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+        "Memory": 17179869184,
+        "CpusetCpus": "0-7,12-15",
+        "IpcMode": "host",
+        "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+        "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+        "Ulimits": [
+          { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+          { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+        ],
+        "Privileged": false,
+        "DeviceCgroupRules": [
+            "c 13:* rmw",
+            "c 244:* rmw",
+            "c 195:* rmw",
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+'''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin'
+        ]
+        image = 'ghcr.io/games-on-whales/xfce:edge'
+        mounts = [ '/mnt/ssd-storage/docker-data/wolf/tools/lsfg-vk:/usr/local:ro' ]
+        name = 'Desktop'
+        ports = []
+        type = 'docker'
+
+
+    [[profiles.apps]]
+    icon_png_path = 'https://cdn2.steamgriddb.com/thumb/786d203018e4c2e02516c19095af939e.jpg'
+    start_virtual_compositor = true
+    title = 'Steam'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+	"Memory": 17179869184,
+	"CpusetCpus": "0-7,12-15",
+        "IpcMode": "host",
+        "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+        "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+        "Ulimits": [
+          { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+          { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+        ],
+        "Privileged": false,
+        "Devices": [
+            { "PathOnHost": "/dev/fuse", "PathInContainer": "/dev/fuse", "CgroupPermissions": "rwm" }
+        ],
+        "DeviceCgroupRules": [
+            "c 13:* rmw", 
+            "c 244:* rmw", 
+            "c 195:* rmw", 
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+'''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia* /dev/fuse',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin',
+            'STEAM_STARTUP_FLAGS=-nogamepadui'
+        ]
+        image = 'ghcr.io/games-on-whales/steam:edge'
+        mounts = [ '/mnt/ssd-storage/docker-data/wolf/tools/lsfg-vk:/usr/local:ro', '/mnt/nvme-storage/steamlib/steamapps:/home/retro/steamapps_nvme' ]
+        name = 'WolfSteam'
+        ports = []
+        type = 'docker'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://cdn2.steamgriddb.com/thumb/39c2966989c4f0091a99eef7f1d09c09.jpg'
+    start_virtual_compositor = true
+    title = 'zzz Steam'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+    "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+    "Ulimits": [
+      { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+      { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+    ],
+    "Privileged": false,
+    "DeviceCgroupRules": ["c 13:* rmw", "c 244:* rmw"]
+  }
+}
+'''
+        devices = []
+        env = [ 'PROTON_LOG=0', 'RUN_SWAY=true', 'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*' ]
+        image = 'ghcr.io/games-on-whales/steam:edge'
+        mounts = [ '/mnt/ssd-storage/docker-data/wolf/tools/lsfg-vk:/usr/local:ro' ]
+        name = 'WolfSteam'
+        ports = []
+        type = 'docker'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1808500/e33d26c3175e3f590a0153fdcf0f4863f6c84288/library_600x900.jpg'
+    start_virtual_compositor = true
+    title = 'Arc Raiders'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+    "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+    "Ulimits": [
+      { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+      { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+    ],
+    "Privileged": false,
+    "DeviceCgroupRules": [
+            "c 13:* rmw", 
+            "c 244:* rmw", 
+            "c 195:* rmw", 
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+    '''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin',
+            'STEAM_STARTUP_FLAGS=steam://rungameid/1808500'
+        ]
+        image = 'ghcr.io/games-on-whales/steam:edge'
+        mounts = []
+        name = 'WolfSteam-ArcRaiders'
+        ports = []
+        type = 'docker'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1672970/library_600x900.jpg'
+    start_virtual_compositor = true
+    title = 'Minecraft Dungeons'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+	"Memory": 17179869184,
+	"CpusetCpus": "0-7,12-15",
+        "IpcMode": "host",
+        "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+        "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+        "Ulimits": [
+          { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+          { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+        ],
+        "Privileged": false,
+        "DeviceCgroupRules": [
+            "c 13:* rmw", 
+            "c 244:* rmw", 
+            "c 195:* rmw", 
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+'''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin',
+            'STEAM_STARTUP_FLAGS=-nogamepadui',
+            'STEAM_STARTUP_FLAGS=steam://rungameid/1672970'
+        ]
+        image = 'ghcr.io/games-on-whales/steam:edge'
+        mounts = []
+        name = 'WolfSteam-MinecraftDungeons'
+        ports = []
+        type = 'docker'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/892970/4428d7cab2803bc02027b57d1edc6b7525f60aa1/library_capsule.jpg'
+    start_virtual_compositor = true
+    title = 'Valheim'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+	"Memory": 17179869184,
+	"CpusetCpus": "0-7,12-15",
+        "IpcMode": "host",
+        "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+        "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+        "Ulimits": [
+          { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+          { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+        ],
+        "Privileged": false,
+        "DeviceCgroupRules": [
+            "c 13:* rmw", 
+            "c 244:* rmw", 
+            "c 195:* rmw", 
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+'''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin',
+            'STEAM_STARTUP_FLAGS=-nogamepadui',
+            'STEAM_STARTUP_FLAGS=steam://rungameid/892970'
+        ]
+        image = 'ghcr.io/games-on-whales/steam:edge'
+        mounts = []
+        name = 'WolfSteam-Valheim'
+        ports = []
+        type = 'docker'
+    
+        [[profiles.apps]]
+    icon_png_path = 'https://games-on-whales.github.io/wildlife/apps/lutris/assets/icon.png'
+    start_virtual_compositor = true
+    title = 'Lutris'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+	"Memory": 17179869184,
+	"CpusetCpus": "0-7,12-15",
+        "IpcMode": "host",
+        "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+        "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+        "Ulimits": [
+          { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+          { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+        ],
+        "Privileged": false,
+        "Devices": [
+            { "PathOnHost": "/dev/fuse", "PathInContainer": "/dev/fuse", "CgroupPermissions": "rwm" }
+        ],
+        "DeviceCgroupRules": [
+            "c 13:* rmw", 
+            "c 244:* rmw", 
+            "c 195:* rmw", 
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+'''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia* /dev/fuse',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin',
+            'STEAM_STARTUP_FLAGS=-nogamepadui'
+        ]
+        image = 'ghcr.io/games-on-whales/lutris:edge'
+        mounts = [ '/mnt/ssd-storage/docker-data/wolf/tools/lsfg-vk:/usr/local:ro', '/mnt/nvme-storage/steamlib/steamapps:/home/retro/steamapps_nvme' ]
+        name = 'WolfLutris'
+        ports = []
+        type = 'docker'
+
+    [[profiles.apps]]
+    icon_png_path = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1203620/42fd182fd0542087da7df0f5f9bb63b6b53727ce/library_capsule.jpg'
+    start_virtual_compositor = true
+    title = 'Enshrouded'
+
+        [profiles.apps.runner]
+        base_create_json = '''{
+      "HostConfig": {
+	"Memory": 17179869184,
+	"CpusetCpus": "0-7,12-15",
+        "IpcMode": "host",
+        "CapAdd": ["SYS_ADMIN", "SYS_NICE", "SYS_PTRACE", "NET_RAW", "MKNOD", "NET_ADMIN"],
+        "SecurityOpt": ["seccomp=unconfined", "apparmor=unconfined"],
+        "Ulimits": [
+          { "Name": "nofile", "Soft": 1048576, "Hard": 1048576 },
+          { "Name": "stack",  "Soft": 8388608,  "Hard": 8388608  }
+        ],
+        "Privileged": false,
+        "DeviceCgroupRules": [
+            "c 13:* rmw", 
+            "c 244:* rmw", 
+            "c 195:* rmw", 
+            "c 226:* rmw"
+        ],
+        "DeviceRequests": [
+          {
+            "Driver": "nvidia",
+            "DeviceIDs": ["GPU-14c38418-9d0f-55fb-78ed-68e87703da1e"],
+            "Capabilities": [["gpu"], ["utility"], ["compute"]]
+          }
+        ]
+      }
+    }
+'''
+        devices = []
+        env = [
+            'PROTON_LOG=0',
+            'RUN_SWAY=true',
+            'GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*',
+            'NVIDIA_VISIBLE_DEVICES=GPU-14c38418-9d0f-55fb-78ed-68e87703da1e',
+            'NVIDIA_DRIVER_CAPABILITIES=all',
+            'STEAM_ARGS=-no-bigpicture -noreactlogin',
+            'STEAM_STARTUP_FLAGS=-nogamepadui',
+            'STEAM_STARTUP_FLAGS=steam://rungameid/1203620'
+        ]
+        image = 'ghcr.io/games-on-whales/steam:edge'
+        mounts = []
+        name = 'WolfSteam-Enshrouded'
+        ports = []
+        type = 'docker'
